@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { isManager, isStaff, useAuth } from "./auth/AuthContext";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
@@ -12,6 +12,7 @@ import { KnowledgePage } from "./pages/Knowledge";
 import { LoginPage } from "./pages/Login";
 import { NewIncidentPage } from "./pages/NewIncident";
 import { NotificationsPage } from "./pages/Notifications";
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordRecovery";
 import { UsersPage } from "./pages/Users";
 
 // Hides navigation only. Every rule is enforced again by the API.
@@ -21,6 +22,9 @@ function Guard({ allow, children }: { allow: boolean; children: ReactNode }) {
 
 export function App() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  if (pathname === "/forgot-password") return <ForgotPasswordPage />;
+  if (pathname === "/reset-password") return <ResetPasswordPage />;
   if (loading) return <Loading label="Restoring session…" />;
   if (!user) return <LoginPage />;
 

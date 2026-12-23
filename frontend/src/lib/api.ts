@@ -125,6 +125,14 @@ export async function demoLogin(): Promise<void> {
   accessToken = body.access_token;
 }
 
+export function forgotPassword(email: string): Promise<{ message: string }> {
+  return api.post("/auth/forgot-password", { email });
+}
+
+export function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+  return api.post("/auth/reset-password", { token, new_password: newPassword });
+}
+
 export async function logout(): Promise<void> {
   await api.post("/auth/logout").catch(() => undefined);
   accessToken = null;

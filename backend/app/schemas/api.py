@@ -89,6 +89,19 @@ class PasswordChange(BaseModel):
     new_password: Password
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: Annotated[str, StringConstraints(min_length=32, max_length=200, pattern=r"^[A-Za-z0-9_-]+$")]
+    new_password: Password
+
+
+class MessageOut(BaseModel):
+    message: str
+
+
 class PersonRef(ORMModel):
     id: int
     full_name: str

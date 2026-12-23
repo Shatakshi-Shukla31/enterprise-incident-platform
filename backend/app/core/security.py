@@ -31,13 +31,14 @@ def needs_rehash(password_hash: str) -> bool:
     return _hasher.check_needs_rehash(password_hash)
 
 
-def create_access_token(user_id: int, role: str) -> tuple[str, int]:
+def create_access_token(user_id: int, role: str, auth_version: int = 0) -> tuple[str, int]:
     settings = get_settings()
     now = datetime.now(UTC)
     expires_in = settings.access_token_minutes * 60
     payload = {
         "sub": str(user_id),
         "role": role,
+        "ver": auth_version,
         "iss": settings.jwt_issuer,
         "aud": settings.jwt_audience,
         "iat": now,

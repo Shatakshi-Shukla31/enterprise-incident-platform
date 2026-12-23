@@ -38,10 +38,14 @@ The response includes the derived priority and SLA targets, plus the predicted c
 | POST | `/auth/login` | Sign in with form fields. Sets the refresh cookie. | Public |
 | POST | `/auth/register` | Create a requester and sign in. A valid `admin_code` creates an admin. | Public, 5 a minute |
 | POST | `/auth/demo` | Sign in as the shared read-only demo manager. Off when `DEMO_LOGIN_ENABLED=false`. | Public, 10 a minute |
+| POST | `/auth/forgot-password` | Email a single-use reset link; same response for all accounts | Public, 5 an hour |
+| POST | `/auth/reset-password` | Set a new password using the emailed token and revoke all sessions | Public, token required |
 | POST | `/auth/refresh` | Rotate the refresh token | Cookie |
 | POST | `/auth/logout` | End the session | Cookie |
 | GET | `/auth/me` | Current user | Any |
-| POST | `/auth/me/password` | Change password and end other sessions | Any |
+| POST | `/auth/me/password` | Change password and end all existing sessions | Any |
+
+See [password recovery setup](PASSWORD_RESET.md) for email configuration and the private local email preview.
 
 ## Incidents
 

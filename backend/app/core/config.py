@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     rate_limit_default: str = "300/minute"
     rate_limit_login: str = "10/minute"
     rate_limit_register: str = "5/minute"
+    rate_limit_password_reset: str = "5/hour"
     # Every page load refreshes, and many users can share one address.
     rate_limit_refresh: str = "120/minute"
     rate_limit_ai: str = "30/minute"
@@ -88,6 +89,15 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from: str = "incidents@example.com"
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+
+    app_base_url: str | None = None
+    password_reset_minutes: int = Field(default=30, ge=5, le=60)
+    password_reset_cooldown_seconds: int = Field(default=60, ge=1)
+    password_reset_outbox_dir: Path = BACKEND_DIR.parent / "dev" / ".local" / "mail"
+    email_provider: Literal["smtp", "resend"] = "smtp"
+    email_from: str | None = None
+    resend_api_key: str | None = None
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -22,6 +22,11 @@ os.environ.update(
         "LLM_PROVIDER": "extractive",
         "METRICS_TOKEN": "metrics-test-token",
         "SMTP_HOST": "",
+        "EMAIL_PROVIDER": "smtp",
+        "RESEND_API_KEY": "",
+        "APP_BASE_URL": "https://support.example",
+        "PASSWORD_RESET_OUTBOX_DIR": tempfile.mkdtemp(prefix="eip-test-mail-"),
+        "SINGLE_PROCESS": "false",
         "DB_POOL_SIZE": "3",
     }
 )

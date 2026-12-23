@@ -44,7 +44,7 @@ def get_current_user(request: Request, db: DB, token: Annotated[str, Depends(oau
         raise _UNAUTHORIZED from exc
     # The role comes from the database, so a demotion takes effect immediately.
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or payload.get("ver", 0) != user.auth_version:
         raise _UNAUTHORIZED
     if (
         request.method not in _READS

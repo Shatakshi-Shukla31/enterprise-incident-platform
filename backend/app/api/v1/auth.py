@@ -1,13 +1,22 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import DB, CurrentUser
 from app.api.rate_limit import limiter
 from app.core.config import get_settings
-from app.schemas.api import PasswordChange, Registration, TokenOut, UserOut
+from app.schemas.api import (
+    MessageOut,
+    PasswordChange,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    Registration,
+    TokenOut,
+    UserOut,
+)
 from app.services import auth as auth_service
+from app.services import mail
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
@@ -90,3 +99,27 @@ def me(user: CurrentUser) -> UserOut:
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(payload: PasswordChange, user: CurrentUser, db: DB) -> None:
     auth_service.change_password(db, user, payload.current_password, payload.new_password)
+
+
+@router.post("/forgot-password", response_model=MessageOut, status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit(settings.rate_limit_password_reset)
+def forgot_password(request: Request, payload: PasswordResetRequest, tasks: BackgroundTasks) -> MessageOut:
+    mail.reset_base_url()  # Same configuration error for every address; no account lookup here.
+    tasks.add_task(auth_service.deliver_password_reset, str(payload.email))
+    return MessageOut(
+        message=(
+            "If an active account uses that email, we'll send a password reset link. "
+            "Check your inbox and spam folder."
+        )
+    )
+
+
+@router.post("/reset-password", response_model=MessageOut)
+@limiter.limit(settings.rate_limit_login)
+def reset_password(
+    request: Request, payload: PasswordResetConfirm, response: Response, db: DB, tasks: BackgroundTasks
+) -> MessageOut:
+    recipient = auth_service.reset_password(db, payload.token, payload.new_password)
+    response.delete_cookie(COOKIE_NAME, path=f"{settings.api_prefix}/auth")
+    tasks.add_task(auth_service.deliver_reset_confirmation, recipient)
+    return MessageOut(message="Your password has been reset. Sign in with your new password.")

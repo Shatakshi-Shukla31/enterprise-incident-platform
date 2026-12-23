@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Button, ErrorNote, Field, inputClass } from "../components/ui";
@@ -227,6 +228,14 @@ export function LoginPage() {
           />
           {creating && <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirm} onChange={update("confirm")} />}
           {creating && admin && <PasswordField label="Admin access code" hint="Set by whoever runs this system." autoComplete="off" value={form.code} onChange={update("code")} />}
+
+          {!creating && (
+            <div className="text-right text-sm">
+              <Link className="font-medium text-accent hover:underline" to="/forgot-password" state={{ email: form.email }}>
+                Forgot password?
+              </Link>
+            </div>
+          )}
 
           <ErrorNote error={error} />
           <Button type="submit" className="w-full" disabled={busy}>

@@ -26,6 +26,7 @@ All demo data is synthetic. The SLA method is also benchmarked on a public, real
 ## What it does
 
 - **Incident management:** role-based access, assignment, an ITIL priority matrix, SLA clocks that pause on hold, escalation, filtering, and an append-only audit log enforced by a database trigger.
+- **Password recovery:** expiring, single-use email reset links, with existing sessions invalidated after reset. See [email setup](docs/PASSWORD_RESET.md).
 - **ML triage:** predicts the category and recommends a team, each with a confidence score, and records every human correction.
 - **SLA risk:** estimates breach probability using only what is known when a ticket opens, and shows which facts moved each score.
 - **RAG troubleshooting:** retrieves knowledge articles and resolved incidents with pgvector, then answers with citations or declines when the evidence is weak.

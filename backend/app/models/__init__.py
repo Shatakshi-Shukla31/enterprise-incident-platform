@@ -9,7 +9,7 @@ from app.models.ai import (
 )
 from app.models.incident import AuditLog, Comment, Incident, SLAPolicy
 from app.models.ops import Notification, RemediationRequest, Runbook
-from app.models.user import RefreshToken, Team, User
+from app.models.user import PasswordResetToken, RefreshToken, Team, User
 
 __all__ = [
     "AIConversation",
@@ -22,6 +22,7 @@ __all__ = [
     "KnowledgeChunk",
     "KnowledgeDocument",
     "Notification",
+    "PasswordResetToken",
     "Prediction",
     "RefreshToken",
     "RemediationRequest",
