@@ -66,6 +66,29 @@ email. Delivery failures are recorded without the email address, link, or token.
 SMTP/HTTP delivery is best effort; this feature does not include a durable mail
 queue, so a failed request may need to be retried after the cooldown.
 
+## Troubleshoot a missing email
+
+The public "Check your email" message does not confirm delivery. It is deliberately
+identical for registered and unknown accounts. Start with Resend's **Logs** page,
+where rejected API requests can appear without a sent-email entry.
+
+Render application logs include a fixed diagnostic label and HTTP status for
+provider errors, without copying email addresses, API keys, reset links, or raw
+provider responses:
+
+- `api_key_invalid`: replace the Render API key value with an active Resend key.
+- `test_recipient_not_allowed`: use the exact email associated with the Resend
+  account for the onboarding sender, or verify your own sending domain.
+- `sender_domain_not_verified`: check `EMAIL_FROM` against your verified domain;
+  use `onboarding@resend.dev` only for the supported self-test.
+- `api_key_inactive` / `api_key_permissions`: check key status and sending scope.
+- `email_quota_exceeded` / `provider_rate_limited`: check provider sending limits.
+- `provider_unavailable`: check the email provider's service status and retry later.
+
+After changing environment variables, deploy those settings before retrying. Wait
+at least 60 seconds between requests for the same account. The generic public
+response and single-use token protection remain the same when delivery fails.
+
 ## API
 
 - `POST /api/v1/auth/forgot-password`: `{ "email": "person@example.org" }`.

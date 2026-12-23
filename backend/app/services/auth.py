@@ -4,6 +4,7 @@ import secrets
 import uuid
 from datetime import timedelta
 
+import httpx
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -248,6 +249,13 @@ def deliver_password_reset(email: str) -> None:
             f"This link expires in {get_settings().password_reset_minutes} minutes and works once.\n"
             "If you did not request this, you can ignore this email. Your password has not changed.\n",
         )
+        logger.info(
+            "Password reset email accepted for delivery"
+            if mail.configured()
+            else "Password reset email saved to local outbox"
+        )
+    except httpx.HTTPStatusError as exc:
+        logger.error("Password reset email delivery failed: %s", mail.resend_error_summary(exc.response))
     except Exception as exc:
         logger.error("Password reset email delivery failed (%s)", type(exc).__name__)
 
@@ -292,5 +300,7 @@ def deliver_reset_confirmation(recipient: str) -> None:
             "You can now sign in with your new password.\n"
             "If you did not make this change, contact your administrator immediately.\n",
         )
+    except httpx.HTTPStatusError as exc:
+        logger.error("Password reset confirmation delivery failed: %s", mail.resend_error_summary(exc.response))
     except Exception as exc:
         logger.error("Password reset confirmation delivery failed (%s)", type(exc).__name__)

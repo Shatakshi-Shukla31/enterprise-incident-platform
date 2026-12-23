@@ -15,6 +15,55 @@ from app.services.errors import Unavailable
 UNAVAILABLE = "Password reset email is unavailable right now. Please contact your administrator."
 
 
+def resend_error_summary(response: httpx.Response) -> str:
+    """Describe known provider errors without logging raw responses or email content.
+
+    Provider messages can include recipients or echo invalid input. Only fixed
+    descriptions leave this function, even when an unexpected response is returned.
+    """
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    name = payload.get("name")
+    message = payload.get("message")
+    name = name.casefold() if isinstance(name, str) else ""
+    message = message.casefold() if isinstance(message, str) else ""
+    status = response.status_code
+
+    if "only send testing emails" in message or name == "onboarding_recipient_not_a_member":
+        reason = (
+            "test_recipient_not_allowed: the onboarding sender can send only to the Resend account email. "
+            "Use that exact recipient or verify a sending domain."
+        )
+    elif "domain" in message and "not verified" in message:
+        reason = (
+            "sender_domain_not_verified: set EMAIL_FROM to onboarding@resend.dev for self-testing, "
+            "or use an address on your verified domain."
+        )
+    elif name in {"invalid_permission", "restricted_api_key"} and "only send emails" in message:
+        reason = "api_key_permissions: check the API key permissions in Resend."
+    elif name in {"restricted_api_key", "suspended_api_key"}:
+        reason = "api_key_inactive: check that the Resend API key is active and permits sending."
+    elif status == 401 or name == "missing_api_key" or "api key is invalid" in message:
+        reason = "api_key_invalid: replace RESEND_API_KEY in Render with an active key from this Resend account."
+    elif name == "invalid_permission":
+        reason = "api_key_permissions: check that the API key permits sending from the selected domain."
+    elif "quota" in name:
+        reason = "email_quota_exceeded: check your Resend sending limits."
+    elif status == 429:
+        reason = "provider_rate_limited: wait before retrying and check Resend sending limits."
+    elif status >= 500:
+        reason = "provider_unavailable: retry later and check Resend service status."
+    elif status in {400, 422}:
+        reason = "invalid_email_request: check EMAIL_FROM and the recipient format in Resend Logs."
+    else:
+        reason = "request_rejected: inspect the response in Resend Logs for details."
+    return f"Resend HTTP {status}; {reason}"
+
+
 def configured() -> bool:
     settings = get_settings()
     return bool(settings.resend_api_key if settings.email_provider == "resend" else settings.smtp_host)

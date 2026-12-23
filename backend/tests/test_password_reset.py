@@ -1,3 +1,4 @@
+import logging
 import re
 from datetime import timedelta
 from email import policy
@@ -239,3 +240,81 @@ def test_resend_delivery_uses_https_and_the_configured_sender(monkeypatch):
     assert kwargs["json"]["from"] == "Support <support@example.org>"
     assert kwargs["json"]["to"] == ["user@test.io"]
     client.post.return_value.raise_for_status.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "reason"),
+    [
+        (401, {"name": "validation_error", "message": "API key is invalid"}, "api_key_invalid"),
+        (
+            403,
+            {
+                "name": "validation_error",
+                "message": "You can only send testing emails to your own email address (private@test.io).",
+            },
+            "test_recipient_not_allowed",
+        ),
+        (
+            403,
+            {"name": "validation_error", "message": "The private.test domain is not verified."},
+            "sender_domain_not_verified",
+        ),
+        (403, {"name": "suspended_api_key"}, "api_key_inactive"),
+        (403, {"name": "invalid_permission"}, "api_key_permissions"),
+        (429, {"name": "daily_quota_exceeded"}, "email_quota_exceeded"),
+        (429, {"name": "rate_limit_exceeded"}, "provider_rate_limited"),
+        (503, {"name": "service_unavailable"}, "provider_unavailable"),
+        (422, {"name": "validation_error", "message": "invalid recipient private@test.io"}, "invalid_email_request"),
+        (403, {"name": "unknown_private_code", "message": "private@test.io secret-reset-token"}, "request_rejected"),
+        (403, ["private@test.io", "secret-reset-token"], "request_rejected"),
+    ],
+)
+def test_provider_diagnostics_explain_errors_without_private_data(status, payload, reason):
+    response = httpx.Response(status, json=payload)
+    summary = mail.resend_error_summary(response)
+    assert f"HTTP {status}" in summary
+    assert reason in summary
+    for private in ("private@test.io", "private.test", "secret-reset-token", "unknown_private_code"):
+        assert private not in summary
+
+
+def test_non_json_provider_errors_are_safe():
+    summary = mail.resend_error_summary(httpx.Response(502, text="private-error-page secret-reset-token"))
+    assert "provider_unavailable" in summary
+    assert "secret-reset-token" not in summary
+
+
+def test_failed_delivery_logs_useful_reason_but_keep_response_generic(client, api, monkeypatch, caplog):
+    response = httpx.Response(
+        403,
+        json={
+            "name": "validation_error",
+            "message": "You can only send testing emails to your own email address (private@test.io). secret-reset-token",
+        },
+        request=httpx.Request(
+            "POST", "https://api.resend.com/emails", headers={"Authorization": "Bearer secret-api-key"}
+        ),
+    )
+
+    def reject(*args):
+        response.raise_for_status()
+
+    monkeypatch.setattr(mail, "send_account_email", reject)
+    # Test migration setup disables preexisting loggers; application startup
+    # replaces root handlers. Enable and capture this logger explicitly.
+    logger = logging.getLogger("app.services.auth")
+    monkeypatch.setattr(logger, "disabled", False)
+    logger.addHandler(caplog.handler)
+    try:
+        result = client.post(f"{api}/auth/forgot-password", json={"email": "user@test.io"})
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert result.status_code == 202
+    assert set(result.json()) == {"message"}
+    records = [record.getMessage() for record in caplog.records if record.name == "app.services.auth"]
+    assert any("HTTP 403" in record and "test_recipient_not_allowed" in record for record in records)
+    assert not any(
+        private in record
+        for record in records
+        for private in ("private@test.io", "secret-reset-token", "secret-api-key")
+    )
